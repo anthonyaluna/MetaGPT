@@ -2,11 +2,12 @@
 # -*- coding: utf-8 -*-
 # refs to `voyager process_monitor.py`
 
+import os
 import re
 import subprocess
 import threading
 import warnings
-from typing import List
+from typing import List, Optional
 
 import psutil
 
@@ -22,6 +23,7 @@ class SubprocessMonitor:
         callback_match: str = r"^(?!x)x$",  # regex that will never match
         callback: callable = None,
         finished_callback: callable = None,
+        environment: Optional[dict[str, str]] = None,
     ):
         self.commands = commands
         self.name = name
@@ -33,16 +35,23 @@ class SubprocessMonitor:
         self.callback_match = callback_match
         self.callback = callback
         self.finished_callback = finished_callback
+        self.environment = dict(environment or {})
         self.thread = None
+
+    def set_environment_variable(self, name: str, value: str):
+        self.environment[name] = value
 
     def _start(self):
         self.logger.info(f"Starting subprocess with commands: {self.commands}")
 
+        subprocess_environment = os.environ.copy()
+        subprocess_environment.update(self.environment)
         self.process = psutil.Popen(
             self.commands,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             universal_newlines=True,
+            env=subprocess_environment,
         )
         self.logger.info(f"Subprocess {self.name} started with PID {self.process.pid}.")
         for line in iter(self.process.stdout.readline, ""):
