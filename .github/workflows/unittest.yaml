@@ -34,6 +34,8 @@ jobs:
         uv pip install --system --torch-backend=cpu -e '.[test]' 'setuptools<81'
         npm install -g @mermaid-js/mermaid-cli
         playwright install --with-deps
+    - name: Check Mineflayer listener authentication
+      run: node metagpt/environment/minecraft/mineflayer/test/listenLocal.test.js
     - name: Test with pytest
       shell: bash
       run: |
