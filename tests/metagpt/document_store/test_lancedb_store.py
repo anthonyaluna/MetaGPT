@@ -10,7 +10,8 @@ import random
 from metagpt.document_store.lancedb_store import LanceStore
 
 
-def test_lance_store():
+def test_lance_store(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
     # This simply establishes the connection to the database, so we can drop the table if it exists
     store = LanceStore("test")
 
@@ -26,6 +27,9 @@ def test_lance_store():
 
     result = store.search([random.random() for _ in range(100)], n_results=3)
     assert len(result) == 3
+    projected = store.search([random.random() for _ in range(100)], n_results=3, select=["id"])
+    assert set(projected["id"]) == {"doc1", "doc2", "doc3"}
+    assert "source" not in projected
 
     store.delete("doc2")
     result = store.search(
