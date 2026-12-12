@@ -111,6 +111,7 @@ class MinecraftExtEnv(ExtEnv):
         MC_CKPT_DIR.joinpath("skill/code").mkdir(parents=True, exist_ok=True)
         MC_CKPT_DIR.joinpath("skill/description").mkdir(exist_ok=True)
         MC_CKPT_DIR.joinpath("skill/vectordb").mkdir(exist_ok=True)
+        return self
 
     def set_mc_port(self, mc_port: int):
         self.mc_port = mc_port

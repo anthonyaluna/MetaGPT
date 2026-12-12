@@ -21,7 +21,8 @@ class _Bridge(MinecraftExtEnv, Environment):
 
 def test_minecraft_ext_env(tmp_path, monkeypatch):
     monkeypatch.setattr(minecraft_ext_env, "MC_CKPT_DIR", tmp_path)
-    ext_env = _Bridge()
+    ext_env = _Bridge.model_validate({})
+    assert isinstance(ext_env, _Bridge)
     assert ext_env.server == f"{ext_env.server_host}:{ext_env.server_port}"
     assert tmp_path.joinpath("skill/code").exists()
     assert ext_env.warm_up.get("optional_inventory_items") == 7
