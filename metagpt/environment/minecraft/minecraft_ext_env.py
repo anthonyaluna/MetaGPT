@@ -4,11 +4,12 @@
 #           refs to `voyager bridge.py`
 
 import json
+import secrets
 import time
 from typing import Any, Optional
 
 import requests
-from pydantic import ConfigDict, Field, model_validator
+from pydantic import ConfigDict, Field, SecretStr, model_validator
 
 from metagpt.base.base_env_space import BaseEnvAction, BaseEnvObsParams
 from metagpt.environment.base_env import ExtEnv, mark_as_writeable
@@ -22,6 +23,12 @@ from metagpt.environment.minecraft.const import (
 from metagpt.environment.minecraft.process_monitor import SubprocessMonitor
 from metagpt.logs import logger
 
+MINEFLAYER_AUTH_TOKEN_ENV = "METAGPT_MINEFLAYER_AUTH_TOKEN"
+
+
+def _new_mineflayer_auth_token() -> SecretStr:
+    return SecretStr(secrets.token_urlsafe(32))
+
 
 class MinecraftExtEnv(ExtEnv):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -30,6 +37,7 @@ class MinecraftExtEnv(ExtEnv):
     server_host: str = Field(default="http://127.0.0.1")
     server_port: str = Field(default=3000)
     request_timeout: int = Field(default=600)
+    mineflayer_auth_token: SecretStr = Field(default_factory=_new_mineflayer_auth_token, exclude=True)
 
     mineflayer: Optional[SubprocessMonitor] = Field(default=None, validate_default=True)
 
@@ -57,6 +65,18 @@ class MinecraftExtEnv(ExtEnv):
     def server(self) -> str:
         return f"{self.server_host}:{self.server_port}"
 
+    def _post(self, path: str, **kwargs) -> requests.Response:
+        headers = dict(kwargs.pop("headers", {}))
+        headers["Authorization"] = f"Bearer {self.mineflayer_auth_token.get_secret_value()}"
+        return requests.post(f"{self.server}/{path}", headers=headers, **kwargs)
+
+    def _rotate_mineflayer_auth_token(self):
+        self.mineflayer_auth_token = _new_mineflayer_auth_token()
+        self.mineflayer.set_environment_variable(
+            MINEFLAYER_AUTH_TOKEN_ENV,
+            self.mineflayer_auth_token.get_secret_value(),
+        )
+
     @model_validator(mode="after")
     def _post_init_ext_env(self):
         if not self.mineflayer:
@@ -68,6 +88,7 @@ class MinecraftExtEnv(ExtEnv):
                 ],
                 name="mineflayer",
                 ready_match=r"Server started on port (\d+)",
+                environment={MINEFLAYER_AUTH_TOKEN_ENV: self.mineflayer_auth_token.get_secret_value()},
             )
         if not self.warm_up:
             warm_up = MC_DEFAULT_WARMUP
@@ -98,7 +119,7 @@ class MinecraftExtEnv(ExtEnv):
     def close(self) -> bool:
         self.unpause()
         if self.connected:
-            res = requests.post(f"{self.server}/stop")
+            res = self._post("stop")
             if res.status_code == 200:
                 self.connected = False
         self.mineflayer.stop()
@@ -109,6 +130,7 @@ class MinecraftExtEnv(ExtEnv):
         retry = 0
         while not self.mineflayer.is_running:
             logger.info("Mineflayer process has exited, restarting")
+            self._rotate_mineflayer_auth_token()
             self.mineflayer.run()
             if not self.mineflayer.is_running:
                 if retry > 3:
@@ -118,8 +140,8 @@ class MinecraftExtEnv(ExtEnv):
                     retry += 1
                     continue
             logger.info(self.mineflayer.ready_line)
-            res = requests.post(
-                f"{self.server}/start",
+            res = self._post(
+                "start",
                 json=self.reset_options,
                 timeout=self.request_timeout,
             )
@@ -169,7 +191,7 @@ class MinecraftExtEnv(ExtEnv):
             "code": code,
             "programs": programs,
         }
-        res = requests.post(f"{self.server}/step", json=data, timeout=self.request_timeout)
+        res = self._post("step", json=data, timeout=self.request_timeout)
         if res.status_code != 200:
             raise RuntimeError("Failed to step Minecraft server")
         returned_data = res.json()
@@ -179,7 +201,7 @@ class MinecraftExtEnv(ExtEnv):
     @mark_as_writeable
     def pause(self) -> bool:
         if self.mineflayer.is_running and not self.server_paused:
-            res = requests.post(f"{self.server}/pause")
+            res = self._post("pause")
             if res.status_code == 200:
                 self.server_paused = True
         return self.server_paused
@@ -187,7 +209,7 @@ class MinecraftExtEnv(ExtEnv):
     @mark_as_writeable
     def unpause(self) -> bool:
         if self.mineflayer.is_running and self.server_paused:
-            res = requests.post(f"{self.server}/pause")
+            res = self._post("pause")
             if res.status_code == 200:
                 self.server_paused = False
             else:

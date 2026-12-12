@@ -5,6 +5,7 @@ const mineflayer = require("mineflayer");
 
 const { listenOnLoopback } = require("./lib/listenLocal");
 const { rejectBrowserOrigin } = require("./lib/rejectBrowserOrigin");
+const { consumeCapabilityToken } = require("./lib/requireCapabilityToken");
 const skills = require("./lib/skillLoader");
 const { initCounter, getNextTime } = require("./lib/utils");
 const obs = require("./lib/observation/base");
@@ -22,6 +23,7 @@ let bot = null;
 const app = express();
 
 app.use(rejectBrowserOrigin);
+app.use(consumeCapabilityToken());
 app.use(bodyParser.json({ limit: "50mb" }));
 app.use(bodyParser.urlencoded({ limit: "50mb", extended: false }));
 
