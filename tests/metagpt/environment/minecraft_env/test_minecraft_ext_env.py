@@ -9,7 +9,10 @@ from unittest.mock import Mock
 
 from metagpt.environment.base_env import Environment
 from metagpt.environment.minecraft import minecraft_ext_env, process_monitor
-from metagpt.environment.minecraft.minecraft_ext_env import MINEFLAYER_AUTH_TOKEN_ENV, MinecraftExtEnv
+from metagpt.environment.minecraft.minecraft_ext_env import (
+    MINEFLAYER_AUTH_TOKEN_ENV,
+    MinecraftExtEnv,
+)
 
 
 class _Bridge(MinecraftExtEnv, Environment):
