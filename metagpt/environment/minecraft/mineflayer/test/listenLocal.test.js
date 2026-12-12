@@ -65,7 +65,12 @@ async function main() {
         });
         assert.strictEqual(incorrectTokenResponse.statusCode, 401);
 
-        const response = await requestLocal(address.port, "GET", {
+        const sameLengthResponse = await requestLocal(address.port, "POST", {
+            Authorization: `Bearer ${"x".repeat(CAPABILITY_TOKEN.length)}`,
+        });
+        assert.strictEqual(sameLengthResponse.statusCode, 401);
+
+        const response = await requestLocal(address.port, "POST", {
             Authorization: `Bearer ${CAPABILITY_TOKEN}`,
         });
         assert.strictEqual(response.statusCode, 200);
